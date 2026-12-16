@@ -1,0 +1,130 @@
+import { useEffect, useState } from 'react';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  query,
+  setDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import { db } from './firebase';
+import { CATEGORIES, METHODS } from './constants';
+
+const txCol = (ws) => collection(db, 'workspaces', ws, 'transactions');
+
+// ---------- Live subscription (works offline from the local cache) ----------
+export function useTransactions(workspace) {
+  const [state, setState] = useState({ txs: [], loading: !!workspace, pending: false, error: null });
+
+  useEffect(() => {
+    if (!workspace) {
+      setState({ txs: [], loading: false, pending: false, error: null });
+      return undefined;
+    }
+    setState((s) => ({ ...s, loading: true, error: null }));
+    const unsub = onSnapshot(
+      query(txCol(workspace)),
+      { includeMetadataChanges: true },
+      (snap) => {
+        const txs = snap.docs.map((d) => {
+          const data = d.data();
+          return { ...data, id: d.id, amount: Number(data.amount) || 0, date: Number(data.date) || 0 };
+        });
+        setState({ txs, loading: false, pending: snap.metadata.hasPendingWrites, error: null });
+      },
+      (error) => setState((s) => ({ ...s, loading: false, error }))
+    );
+    return unsub;
+  }, [workspace]);
+
+  return state;
+}
+
+// ---------- Writes ----------
+// These resolve only when the server acknowledges the write, so when offline the
+// promise stays pending until the connection returns. The UI never awaits them.
+export function saveTransaction(workspace, tx) {
+  const { id, ...data } = tx;
+  const ref = id ? doc(db, 'workspaces', workspace, 'transactions', id) : doc(txCol(workspace));
+  const payload = { ...data, updatedAt: Date.now() };
+  if (!id) payload.createdAt = Date.now();
+  return { id: ref.id, promise: setDoc(ref, payload, { merge: true }) };
+}
+
+export function removeTransaction(workspace, id) {
+  return deleteDoc(doc(db, 'workspaces', workspace, 'transactions', id));
+}
+
+const validId = (id) => id.length > 0 && id.length <= 100 && !id.includes('/') && id !== '.' && id !== '..' && !/^__.*__$/.test(id);
+
+export function restoreTransactions(workspace, items) {
+  const refs = items.map((it) =>
+    it.id ? doc(db, 'workspaces', workspace, 'transactions', it.id) : doc(txCol(workspace))
+  );
+  const promises = [];
+  for (let i = 0; i < items.length; i += 400) {
+    const batch = writeBatch(db);
+    items.slice(i, i + 400).forEach((it, j) => {
+      const { id, ...data } = it;
+      batch.set(refs[i + j], data, { merge: true });
+    });
+    promises.push(batch.commit());
+  }
+  return { count: items.length, promise: Promise.all(promises) };
+}
+
+// ---------- Backup parsing ----------
+export function buildBackup(txs, currency) {
+  return {
+    app: 'personal-diary',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    currency,
+    transactions: txs.map((t) => ({
+      id: t.id,
+      type: t.type,
+      amount: t.amount,
+      category: t.category,
+      method: t.method,
+      note: t.note || '',
+      date: t.date,
+      createdAt: t.createdAt || t.date,
+      updatedAt: t.updatedAt || t.date,
+    })),
+  };
+}
+
+export function parseBackup(text) {
+  const json = JSON.parse(text);
+  const list = Array.isArray(json) ? json : json && json.transactions;
+  if (!Array.isArray(list)) throw new Error('This file does not look like a Personal Diary backup.');
+
+  const items = [];
+  let skipped = 0;
+  for (const r of list) {
+    if (!r || typeof r !== 'object') {
+      skipped++;
+      continue;
+    }
+    const amount = Number(r.amount);
+    const date = typeof r.date === 'number' ? r.date : new Date(r.date).getTime();
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(date)) {
+      skipped++;
+      continue;
+    }
+    const item = {
+      type: r.type === 'income' ? 'income' : 'expense',
+      amount: Math.round(amount * 100) / 100,
+      category: CATEGORIES.some((c) => c.id === r.category) ? r.category : 'other',
+      method: METHODS.some((m) => m.id === r.method) ? r.method : 'cash',
+      note: String(r.note ?? '').slice(0, 500),
+      date,
+      createdAt: Number.isFinite(r.createdAt) ? r.createdAt : Date.now(),
+      updatedAt: Date.now(),
+    };
+    if (typeof r.id === 'string' && validId(r.id)) item.id = r.id;
+    items.push(item);
+  }
+  return { items, skipped };
+}

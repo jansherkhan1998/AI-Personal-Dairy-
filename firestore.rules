@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// Personal Diary - Firestore rules.
+// There is no login: records are isolated by the secret workspace key, which is
+// the {workspaceKey} segment of the path. These rules:
+//  - only allow access to workspaces/{key}/transactions/*  (everything else is denied)
+//  - require a key of 8-64 chars (the app enforces the same minimum)
+//  - validate the shape of every written record
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /workspaces/{workspaceKey}/transactions/{txId} {
+      allow read, delete: if workspaceKey.size() >= 8 && workspaceKey.size() <= 64;
+
+      allow create, update: if workspaceKey.size() >= 8 && workspaceKey.size() <= 64
+        && request.resource.data.type in ['expense', 'income']
+        && request.resource.data.amount is number
+        && request.resource.data.amount > 0
+        && request.resource.data.date is number
+        && request.resource.data.category is string
+        && request.resource.data.method is string;
+    }
+  }
+}
