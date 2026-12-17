@@ -12,6 +12,13 @@ import {
   Landmark,
   CreditCard,
   Wallet,
+  BriefcaseBusiness,
+  TrendingUp,
+  Gift,
+  House,
+  PiggyBank,
+  CircleDollarSign,
+  Laptop,
 } from 'lucide-react';
 
 export const CATEGORIES = [
@@ -26,6 +33,17 @@ export const CATEGORIES = [
   { id: 'other', label: 'Other', icon: MoreHorizontal, color: '#94a3b8' },
 ];
 
+export const INCOME_CATEGORIES = [
+  { id: 'salary', label: 'Salary', icon: BriefcaseBusiness, color: '#22c55e' },
+  { id: 'business', label: 'Business', icon: TrendingUp, color: '#14b8a6' },
+  { id: 'freelance', label: 'Freelancing', icon: Laptop, color: '#38bdf8' },
+  { id: 'rental', label: 'Rental Income', icon: House, color: '#a78bfa' },
+  { id: 'investment', label: 'Investments', icon: PiggyBank, color: '#f59e0b' },
+  { id: 'interest', label: 'Interest / Profit', icon: CircleDollarSign, color: '#84cc16' },
+  { id: 'gift', label: 'Gifts', icon: Gift, color: '#ec4899' },
+  { id: 'other-income', label: 'Other Income', icon: MoreHorizontal, color: '#94a3b8' },
+];
+
 export const METHODS = [
   { id: 'cash', label: 'Cash', sub: '', icon: Banknote },
   { id: 'bank', label: 'Bank Transfer', sub: '', icon: Landmark },
@@ -33,5 +51,5 @@ export const METHODS = [
   { id: 'wallet', label: 'Mobile Wallet', sub: 'JazzCash / Easypaisa / Raast', icon: Wallet },
 ];
 
-export const getCategory = (id) => CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
+export const getCategory = (id) => [...CATEGORIES, ...INCOME_CATEGORIES].find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1];
 export const getMethod = (id) => METHODS.find((m) => m.id === id) || METHODS[0];
