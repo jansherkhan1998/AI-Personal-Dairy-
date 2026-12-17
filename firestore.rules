@@ -80,7 +80,9 @@ service cloud.firestore {
           && request.resource.data.obligationId is string
           && request.resource.data.amount is number
           && request.resource.data.amount > 0
-          && request.resource.data.date is number;
+          && request.resource.data.date is number
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/constructionObligations/$(request.resource.data.obligationId))
+          && request.resource.data.amount <= get(/databases/$(database)/documents/workspaces/$(workspaceId)/constructionObligations/$(request.resource.data.obligationId)).data.totalAmount;
         allow update: if false;
         allow delete: if isOwner(workspaceId);
       }
