@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Target, PiggyBank, Repeat, Plus, CheckCircle2, Trash2 } from 'lucide-react';
 import { CATEGORIES } from '../constants';
-import { money, monthKey, monthLabel } from '../utils';
+import { money, monthKey, monthLabel, toDateInput } from '../utils';
 import { cardCls, inputCls, btnGhost, btnPrimary } from './ui';
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => toDateInput(Date.now());
 export default function PlanningTab({ currency, txs, budgets, goals, recurring, onSaveBudget, onDeleteBudget, onSaveGoal, onContribute, onDeleteGoal, onSaveRecurring, onRecordRecurring, onDeleteRecurring }) {
   const [budgetCategory, setBudgetCategory] = useState(CATEGORIES[0].id);
   const [budgetAmount, setBudgetAmount] = useState('');
