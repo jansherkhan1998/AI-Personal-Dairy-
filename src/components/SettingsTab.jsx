@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Copy, Eye, EyeOff, KeyRound, Lock, Smartphone, Wifi, WifiOff } from 'lucide-react';
+import { Copy, Eye, EyeOff, KeyRound, Lock, Smartphone, Wifi, WifiOff, LogOut } from 'lucide-react';
+import { signOut } from 'firebase/auth';
+import { auth } from '../auth';
 import { normalizeKey } from '../utils';
 import { btnGhost, cardCls, inputCls } from './ui';
 import Modal from './Modal';
@@ -44,11 +46,10 @@ export default function SettingsTab({
       <section className={`${cardCls} space-y-3 p-4`}>
         <div className="flex items-center gap-2">
           <KeyRound size={18} className="text-emerald-400" />
-          <h2 className="font-semibold">Secret Workspace Key</h2>
+          <h2 className="font-semibold">Workspace ID</h2>
         </div>
         <p className="text-xs text-slate-500">
-          Your records live under this key. Enter the same key on another device to sync instantly. Anyone who knows it can
-          read your data, so keep it private.
+          This ID locates your workspace. Your signed-in account must also be an approved workspace member to access its records.
         </p>
         <div className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-3 py-3">
           <code className="min-w-0 flex-1 truncate text-sm">{reveal ? workspace : masked}</code>
@@ -60,7 +61,7 @@ export default function SettingsTab({
           </button>
         </div>
         <button type="button" className={`${btnGhost} w-full`} onClick={() => setChangingKey(true)}>
-          Change workspace key
+          Switch workspace
         </button>
       </section>
 
@@ -115,6 +116,13 @@ export default function SettingsTab({
             Set a 4-digit PIN
           </button>
         )}
+      </section>
+
+      {/* Account */}
+      <section className={`${cardCls} space-y-3 p-4`}>
+        <h2 className="font-semibold">Signed-in account</h2>
+        <p className="break-all text-sm text-slate-400">{auth.currentUser?.email || auth.currentUser?.displayName || 'Google account'}</p>
+        <button type="button" className={`${btnGhost} w-full`} onClick={() => signOut(auth)}><LogOut size={16}/> Sign out</button>
       </section>
 
       {/* Status */}
