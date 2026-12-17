@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   Copy, Eye, EyeOff, KeyRound, Lock, Smartphone, Wifi, WifiOff, LogOut,
-  BookOpen, Users, Wallet, History, ChartNoAxesCombined, HardHat, ShieldCheck,
+  BookOpen, Users, Wallet, History, BarChart3, HardHat, ShieldCheck,
   Cloud, Sparkles, ChevronDown, ChevronUp,
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
