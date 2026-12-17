@@ -19,7 +19,7 @@ const CURRENCY_CHIPS = ['Rs.', 'PKR', '$', '€', '£', 'AED'];
 const FEATURES = [
   { icon: Wallet, title: 'Income & expenses', description: 'Record money coming in or going out, choose a category and payment method, and add a date, time and note.', location: 'Home' },
   { icon: History, title: 'Searchable transaction history', description: 'Find records, filter by date, category, payment method or type, sort the list, and edit or delete entries.', location: 'History' },
-  { icon: ChartNoAxesCombined, title: 'Monthly statistics', description: 'Review monthly income and spending totals and see how expenses or income are divided by category.', location: 'Stats' },
+  { icon: BarChart3, title: 'Monthly statistics', description: 'Review monthly income and spending totals and see how expenses or income are divided by category.', location: 'Stats' },
   { icon: HardHat, title: 'Construction expense ledger', description: 'Track contractor, supplier, guard, labour and other construction obligations. Record installments and see paid and outstanding balances.', location: 'Construction' },
   { icon: Cloud, title: 'Transaction export & backup', description: 'Export this month or all transactions to CSV, create a JSON transaction backup, and restore transactions from a JSON backup.', location: 'Stats → Export & backup' },
   { icon: Users, title: 'Shared workspaces', description: 'Keep records in a workspace and invite people by their sign-in email as Editors or read-only Viewers. The owner controls invitations.', location: 'Settings → Workspace & Members' },
