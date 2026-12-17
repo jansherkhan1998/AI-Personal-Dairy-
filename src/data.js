@@ -296,9 +296,18 @@ export function recordRecurringExpense(workspace, id) {
     if (!snap.exists() || snap.data().active === false) throw new Error('This recurring reminder is no longer active.');
     const item = snap.data();
     const due = new Date(item.nextDueAt);
-    if (item.interval === 'weekly') due.setDate(due.getDate() + 7);
-    else if (item.interval === 'yearly') due.setFullYear(due.getFullYear() + 1);
-    else due.setMonth(due.getMonth() + 1);
+    if (item.interval === 'weekly') {
+      due.setDate(due.getDate() + 7);
+    } else {
+      const originalDay = due.getDate();
+      const originalMonth = due.getMonth();
+      due.setDate(1);
+      if (item.interval === 'yearly') due.setFullYear(due.getFullYear() + 1);
+      else due.setMonth(due.getMonth() + 1);
+      const lastDay = new Date(due.getFullYear(), due.getMonth() + 1, 0).getDate();
+      due.setDate(Math.min(originalDay, lastDay));
+      if (item.interval === 'yearly' && originalMonth !== due.getMonth()) due.setMonth(originalMonth);
+    }
     tx.set(transactionRef, { type: 'expense', amount: item.amount, category: item.category, method: item.method || 'cash', date: Date.now(), note: `Recurring payment: ${item.title}`, createdAt: Date.now(), updatedAt: Date.now() });
     tx.update(reminderRef, { nextDueAt: due.getTime(), updatedAt: Date.now() });
   });
