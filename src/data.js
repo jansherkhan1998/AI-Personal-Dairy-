@@ -10,6 +10,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase';
+import { auth } from './auth';
 import { CATEGORIES, INCOME_CATEGORIES, METHODS } from './constants';
 
 const txCol = (ws) => collection(db, 'workspaces', ws, 'transactions');
@@ -184,12 +185,8 @@ export async function inviteWorkspaceMember(workspace, email, role) {
   if (!inviteId) throw new Error('Enter a valid email address.');
   if (!['editor', 'viewer'].includes(role)) throw new Error('Choose Editor or Viewer.');
   return setDoc(doc(db, 'workspaces', workspace, 'invitations', inviteId), {
-    email: normalized, role, invitedAt: Date.now(), invitedBy: authUserId(),
+    email: normalized, role, invitedAt: Date.now(), invitedBy: auth.currentUser?.uid || '',
   });
-}
-
-function authUserId() {
-  return db.app?.options?.projectId ? 'workspace-owner' : 'workspace-owner';
 }
 
 
