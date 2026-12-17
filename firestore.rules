@@ -49,6 +49,27 @@ service cloud.firestore {
         allow delete: if isOwner(workspaceId) && memberUid != request.auth.uid;
       }
 
+      match /constructionObligations/{obligationId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canWrite(workspaceId)
+          && request.resource.data.totalAmount is number
+          && request.resource.data.totalAmount > 0
+          && request.resource.data.title is string
+          && request.resource.data.kind in ['contractor', 'supplier', 'guard', 'labour', 'other'];
+        allow delete: if canWrite(workspaceId);
+      }
+
+      match /constructionPayments/{paymentId} {
+        allow read: if isMember(workspaceId);
+        allow create: if canWrite(workspaceId)
+          && request.resource.data.obligationId is string
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.date is number;
+        allow update: if false;
+        allow delete: if isOwner(workspaceId);
+      }
+
       match /transactions/{txId} {
         allow read: if isMember(workspaceId);
         allow create, update: if canWrite(workspaceId)
