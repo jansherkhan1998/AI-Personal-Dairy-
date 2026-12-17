@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Copy, Eye, EyeOff, KeyRound, Lock, Smartphone, Wifi, WifiOff, LogOut,
   BookOpen, Users, Wallet, History, BarChart3, HardHat, ShieldCheck,
-  Cloud, Sparkles, ChevronDown, ChevronUp,
+  Cloud, Sparkles, ChevronDown, ChevronUp, Target,
 } from 'lucide-react';
 import { signOut } from 'firebase/auth';
 import { auth } from '../auth';
@@ -20,6 +20,7 @@ const FEATURES = [
   { icon: Wallet, title: 'Income & expenses', description: 'Record money coming in or going out, choose a category and payment method, and add a date, time and note.', location: 'Home' },
   { icon: History, title: 'Searchable transaction history', description: 'Find records, filter by date, category, payment method or type, sort the list, and edit or delete entries.', location: 'History' },
   { icon: BarChart3, title: 'Monthly statistics', description: 'Review monthly income and spending totals and see how expenses or income are divided by category.', location: 'Stats' },
+  { icon: Target, title: 'Financial planning', description: 'Set monthly category budgets, track savings goals and manage recurring bill reminders.', location: 'Plan' },
   { icon: HardHat, title: 'Construction expense ledger', description: 'Track contractor, supplier, guard, labour and other construction obligations. Record installments and see paid and outstanding balances.', location: 'Construction' },
   { icon: Cloud, title: 'Transaction export & backup', description: 'Export this month or all transactions to CSV, create a JSON transaction backup, and restore transactions from a JSON backup.', location: 'Stats → Export & backup' },
   { icon: Users, title: 'Shared workspaces', description: 'Keep records in a workspace and invite people by their sign-in email as Editors or read-only Viewers. The owner controls invitations.', location: 'Settings → Workspace & Members' },
@@ -98,9 +99,9 @@ export default function SettingsTab({
                 </div>
               </div>
             ))}
-            <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-sky-300"><Sparkles size={16} /> AI assistant — planned</div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">AI features are not available yet. A future assistant could answer questions about your records, summarize spending, explain construction balances and help you understand the app. This guide works now without AI.</p>
+            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300"><Sparkles size={16} /> AI assistant — available</div>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">Open the AI tab to ask questions about the financial summary and construction ledger currently loaded in your workspace.</p>
             </div>
           </div>
         )}

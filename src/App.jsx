@@ -12,11 +12,12 @@ import {
   Info,
   RefreshCw,
   Settings as SettingsIcon,
+  Target,
   Wifi,
   WifiOff,
 } from 'lucide-react';
 import { useLocalStorage, useOnline } from './hooks';
-import { removeTransaction, restoreTransactions, saveTransaction, useTransactions, ensureWorkspaceAccess, useConstructionRecords, saveConstructionObligation, recordConstructionPayment } from './data';
+import { removeTransaction, restoreTransactions, saveTransaction, useTransactions, ensureWorkspaceAccess, useConstructionRecords, saveConstructionObligation, recordConstructionPayment, usePlanningRecords, saveBudget, deleteBudget, saveSavingsGoal, contributeSavings, deleteSavingsGoal, saveRecurringExpense, recordRecurringExpense, deleteRecurringExpense } from './data';
 import { auth } from './auth';
 import { endOfDay, money, startOfDay } from './utils';
 import SetupScreen from './components/SetupScreen';
@@ -27,6 +28,7 @@ import StatsTab from './components/StatsTab';
 import SettingsTab from './components/SettingsTab';
 import ConstructionTab from './components/ConstructionTab';
 import AssistantTab from './components/AssistantTab';
+import PlanningTab from './components/PlanningTab';
 import { cardCls } from './components/ui';
 
 const TABS = [
@@ -34,6 +36,7 @@ const TABS = [
   ['construction', 'Construction', Building2],
   ['history', 'History', HistoryIcon],
   ['stats', 'Stats', BarChart3],
+  ['planning', 'Plan', Target],
   ['settings', 'Settings', SettingsIcon],
   ['assistant', 'AI', Bot],
 ];
@@ -59,6 +62,7 @@ export default function App() {
   const online = useOnline();
   const { txs, loading, pending, error } = useTransactions(workspaceReady ? workspace : '');
   const construction = useConstructionRecords(workspaceReady ? workspace : '');
+  const planning = usePlanningRecords(workspaceReady ? workspace : '');
 
   useEffect(() => {
     let active = true;
@@ -119,6 +123,14 @@ export default function App() {
   const handleDelete = (id) => trackWrite(removeTransaction(workspace, id), 'Deleted');
   const handleAddConstructionObligation = (item) => trackWrite(saveConstructionObligation(workspace, item), 'Saved construction expense');
   const handleAddConstructionPayment = (payment) => trackWrite(recordConstructionPayment(workspace, payment), 'Saved installment');
+  const handleSaveBudget = (item) => trackWrite(saveBudget(workspace, item), 'Budget saved');
+  const handleDeleteBudget = (id) => trackWrite(deleteBudget(workspace, id), 'Budget removed');
+  const handleSaveGoal = (item) => trackWrite(saveSavingsGoal(workspace, item), 'Savings goal created');
+  const handleContribute = (id, amount) => trackWrite(contributeSavings(workspace, id, amount), 'Savings updated');
+  const handleDeleteGoal = (id) => trackWrite(deleteSavingsGoal(workspace, id), 'Savings goal deleted');
+  const handleSaveRecurring = (item) => trackWrite(saveRecurringExpense(workspace, item), 'Reminder saved');
+  const handleRecordRecurring = (id) => trackWrite(recordRecurringExpense(workspace, id), 'Recurring expense recorded');
+  const handleDeleteRecurring = (id) => trackWrite(deleteRecurringExpense(workspace, id), 'Reminder deleted');
   const handleRestore = (items) => {
     const { count, promise } = restoreTransactions(workspace, items);
     trackWrite(promise, `Restored ${count} record${count === 1 ? '' : 's'}`);
@@ -225,7 +237,8 @@ export default function App() {
           <HistoryTab txs={txs} loading={loading} currency={currency} onUpdate={handleUpdate} onDelete={handleDelete} />
         )}
         {tab === 'stats' && <StatsTab txs={txs} currency={currency} onRestore={handleRestore} showToast={showToast} />}
-        {tab === 'assistant' && <AssistantTab txs={txs} obligations={construction.obligations} payments={construction.payments} currency={currency} />}
+        {tab === 'planning' && <PlanningTab txs={txs} currency={currency} budgets={planning.budgets} goals={planning.goals} recurring={planning.recurring} onSaveBudget={handleSaveBudget} onDeleteBudget={handleDeleteBudget} onSaveGoal={handleSaveGoal} onContribute={handleContribute} onDeleteGoal={handleDeleteGoal} onSaveRecurring={handleSaveRecurring} onRecordRecurring={handleRecordRecurring} onDeleteRecurring={handleDeleteRecurring} />}
+        {tab === 'assistant' && <AssistantTab workspace={workspace} txs={txs} obligations={construction.obligations} payments={construction.payments} currency={currency} />}
         {tab === 'settings' && (
           <SettingsTab
             workspace={workspace}
@@ -245,7 +258,7 @@ export default function App() {
 
       {/* Bottom navigation */}
       <nav className="shrink-0 border-t border-slate-800 bg-slate-900 pb-[env(safe-area-inset-bottom)]">
-        <ul className="grid grid-cols-6">
+        <ul className="grid grid-cols-7">
           {TABS.map(([id, label, Icon]) => (
             <li key={id}>
               <button

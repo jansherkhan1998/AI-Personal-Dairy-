@@ -229,3 +229,86 @@ export function recordConstructionPayment(workspace, payment) {
   const ref = doc(constructionPaymentsCol(workspace));
   return setDoc(ref, { ...payment, createdAt: Date.now() });
 }
+
+
+// ---------- Financial planning (workspace-scoped) ----------
+const budgetsCol = (workspace) => collection(db, 'workspaces', workspace, 'budgets');
+const goalsCol = (workspace) => collection(db, 'workspaces', workspace, 'savingsGoals');
+const recurringCol = (workspace) => collection(db, 'workspaces', workspace, 'recurringExpenses');
+
+export function usePlanningRecords(workspace) {
+  const [state, setState] = useState({ budgets: [], goals: [], recurring: [], loading: !!workspace, error: null });
+  useEffect(() => {
+    if (!workspace) {
+      setState({ budgets: [], goals: [], recurring: [], loading: false, error: null });
+      return undefined;
+    }
+    let budgets = [], goals = [], recurring = [];
+    let ready = 0, failed = false;
+    const publish = () => setState({ budgets, goals, recurring, loading: ready < 3, error: null });
+    const fail = (error) => { if (!failed) { failed = true; setState((s) => ({ ...s, loading: false, error })); } };
+    const unsubs = [
+      onSnapshot(budgetsCol(workspace), (s) => { budgets = s.docs.map(d => ({ ...d.data(), id: d.id, amount: Number(d.data().amount) || 0 })); ready++; publish(); }, fail),
+      onSnapshot(goalsCol(workspace), (s) => { goals = s.docs.map(d => ({ ...d.data(), id: d.id, target: Number(d.data().target) || 0, saved: Number(d.data().saved) || 0 })); ready++; publish(); }, fail),
+      onSnapshot(recurringCol(workspace), (s) => { recurring = s.docs.map(d => ({ ...d.data(), id: d.id, amount: Number(d.data().amount) || 0 })).filter(r => r.active !== false); ready++; publish(); }, fail),
+    ];
+    return () => unsubs.forEach(fn => fn());
+  }, [workspace]);
+  return state;
+}
+
+export function saveBudget(workspace, item) {
+  const id = `${item.month}_${item.category}`;
+  return setDoc(doc(budgetsCol(workspace), id), { ...item, updatedAt: Date.now() }, { merge: true });
+}
+export function deleteBudget(workspace, id) {
+  return deleteDoc(doc(db, 'workspaces', workspace, 'budgets', id));
+}
+export function saveSavingsGoal(workspace, item) {
+  const ref = doc(goalsCol(workspace));
+  return setDoc(ref, { ...item, createdAt: Date.now(), updatedAt: Date.now() });
+}
+export function contributeSavings(workspace, id, amount) {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0 || value > 1000000000000) return Promise.reject(new Error('Enter a valid contribution amount.'));
+  const ref = doc(db, 'workspaces', workspace, 'savingsGoals', id);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error('Savings goal no longer exists.');
+    tx.update(ref, { saved: Math.round((Number(snap.data().saved || 0) + value) * 100) / 100, updatedAt: Date.now() });
+  });
+}
+export function deleteSavingsGoal(workspace, id) {
+  return deleteDoc(doc(db, 'workspaces', workspace, 'savingsGoals', id));
+}
+export function saveRecurringExpense(workspace, item) {
+  const ref = doc(recurringCol(workspace));
+  return setDoc(ref, { ...item, createdAt: Date.now(), updatedAt: Date.now() });
+}
+export function deleteRecurringExpense(workspace, id) {
+  return deleteDoc(doc(db, 'workspaces', workspace, 'recurringExpenses', id));
+}
+export function recordRecurringExpense(workspace, id) {
+  const reminderRef = doc(db, 'workspaces', workspace, 'recurringExpenses', id);
+  const transactionRef = doc(txCol(workspace));
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(reminderRef);
+    if (!snap.exists() || snap.data().active === false) throw new Error('This recurring reminder is no longer active.');
+    const item = snap.data();
+    const due = new Date(item.nextDueAt);
+    if (item.interval === 'weekly') {
+      due.setDate(due.getDate() + 7);
+    } else {
+      const originalDay = due.getDate();
+      const originalMonth = due.getMonth();
+      due.setDate(1);
+      if (item.interval === 'yearly') due.setFullYear(due.getFullYear() + 1);
+      else due.setMonth(due.getMonth() + 1);
+      const lastDay = new Date(due.getFullYear(), due.getMonth() + 1, 0).getDate();
+      due.setDate(Math.min(originalDay, lastDay));
+      if (item.interval === 'yearly' && originalMonth !== due.getMonth()) due.setMonth(originalMonth);
+    }
+    tx.set(transactionRef, { type: 'expense', amount: item.amount, category: item.category, method: item.method || 'cash', date: Date.now(), note: `Recurring payment: ${item.title}`, createdAt: Date.now(), updatedAt: Date.now() });
+    tx.update(reminderRef, { nextDueAt: due.getTime(), updatedAt: Date.now() });
+  });
+}

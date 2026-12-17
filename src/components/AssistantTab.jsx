@@ -52,7 +52,7 @@ function makeContext(txs, obligations, payments, currency) {
   ].join('\n\n');
 }
 
-export default function AssistantTab({ txs, obligations, payments, currency }) {
+export default function AssistantTab({ workspace, txs, obligations, payments, currency }) {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -71,7 +71,7 @@ export default function AssistantTab({ txs, obligations, payments, currency }) {
       const response = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ messages: next.slice(-12), context }),
+        body: JSON.stringify({ workspaceId: workspace, messages: next.slice(-12), context }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not get an AI response.');
