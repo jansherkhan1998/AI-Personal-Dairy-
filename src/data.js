@@ -98,25 +98,36 @@ export function buildBackup(txs, currency) {
 }
 
 export function parseBackup(text) {
+  if (typeof text !== 'string' || text.length > 5_000_000) {
+    throw new Error('Backup file is too large. Choose a JSON file smaller than 5 MB.');
+  }
   const json = JSON.parse(text);
   const list = Array.isArray(json) ? json : json && json.transactions;
   if (!Array.isArray(list)) throw new Error('This file does not look like a Personal Diary backup.');
+  if (list.length > 10000) throw new Error('This backup contains more than 10,000 transactions. Split it into smaller backups.');
 
   const items = [];
+  const seenIds = new Set();
   let skipped = 0;
   for (const r of list) {
-    if (!r || typeof r !== 'object') {
+    if (!r || typeof r !== 'object' || !['expense', 'income'].includes(r.type)) {
       skipped++;
       continue;
     }
     const amount = Number(r.amount);
     const date = typeof r.date === 'number' ? r.date : new Date(r.date).getTime();
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(date)) {
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000000000 || !Number.isFinite(date) || date <= 0) {
       skipped++;
       continue;
     }
+    const validRecordId = typeof r.id === 'string' && validId(r.id);
+    if (validRecordId && seenIds.has(r.id)) {
+      skipped++;
+      continue;
+    }
+    if (validRecordId) seenIds.add(r.id);
     const item = {
-      type: r.type === 'income' ? 'income' : 'expense',
+      type: r.type,
       amount: Math.round(amount * 100) / 100,
       category: [...CATEGORIES, ...INCOME_CATEGORIES].some((c) => c.id === r.category) ? r.category : (r.type === 'income' ? 'salary' : 'other'),
       method: METHODS.some((m) => m.id === r.method) ? r.method : 'cash',
@@ -125,7 +136,7 @@ export function parseBackup(text) {
       createdAt: Number.isFinite(r.createdAt) ? r.createdAt : Date.now(),
       updatedAt: Date.now(),
     };
-    if (typeof r.id === 'string' && validId(r.id)) item.id = r.id;
+    if (validRecordId) item.id = r.id;
     items.push(item);
   }
   return { items, skipped };
