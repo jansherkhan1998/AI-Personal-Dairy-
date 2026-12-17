@@ -1,23 +1,69 @@
 rules_version = '2';
 
-// Personal Diary - Firestore rules.
-// There is no login: records are isolated by the secret workspace key, which is
-// the {workspaceKey} segment of the path. These rules:
-//  - only allow access to workspaces/{key}/transactions/*  (everything else is denied)
-//  - require a key of 8-64 chars (the app enforces the same minimum)
-//  - validate the shape of every written record
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /workspaces/{workspaceKey}/transactions/{txId} {
-      allow read, delete: if workspaceKey.size() >= 8 && workspaceKey.size() <= 64;
+    function signedIn() {
+      return request.auth != null;
+    }
 
-      allow create, update: if workspaceKey.size() >= 8 && workspaceKey.size() <= 64
-        && request.resource.data.type in ['expense', 'income']
-        && request.resource.data.amount is number
-        && request.resource.data.amount > 0
-        && request.resource.data.date is number
-        && request.resource.data.category is string
-        && request.resource.data.method is string;
+    function isMember(workspaceId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    }
+
+    function role(workspaceId) {
+      return get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role;
+    }
+
+    function canWrite(workspaceId) {
+      return isMember(workspaceId) && role(workspaceId) in ['owner', 'editor'];
+    }
+
+    function isOwner(workspaceId) {
+      return isMember(workspaceId) && role(workspaceId) == 'owner';
+    }
+
+    match /workspaces/{workspaceId} {
+      allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
+      allow read: if isMember(workspaceId);
+      allow update: if isOwner(workspaceId)
+        && request.resource.data.ownerId == resource.data.ownerId;
+      allow delete: if isOwner(workspaceId);
+
+      match /members/{memberUid} {
+        allow read: if isMember(workspaceId);
+        allow create: if (
+          signedIn()
+          && memberUid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.role == 'owner'
+          && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid
+        ) || (
+          isOwner(workspaceId)
+          && request.resource.data.role in ['editor', 'viewer']
+          && request.resource.data.uid == memberUid
+        );
+        allow update: if isOwner(workspaceId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.role in ['owner', 'editor', 'viewer'];
+        allow delete: if isOwner(workspaceId) && memberUid != request.auth.uid;
+      }
+
+      match /transactions/{txId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canWrite(workspaceId)
+          && request.resource.data.type in ['expense', 'income']
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.date is number
+          && request.resource.data.category is string
+          && request.resource.data.method is string;
+        allow delete: if canWrite(workspaceId);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
