@@ -30,6 +30,12 @@ service cloud.firestore {
         && request.resource.data.ownerId == resource.data.ownerId;
       allow delete: if isOwner(workspaceId);
 
+      match /invitations/{inviteEmail} {
+        allow read: if isOwner(workspaceId)
+          || (signedIn() && (resource == null || resource.data.email == request.auth.token.email));
+        allow create, update, delete: if isOwner(workspaceId);
+      }
+
       match /members/{memberUid} {
         allow read: if isMember(workspaceId) || (signedIn() && memberUid == request.auth.uid);
         allow create: if (
@@ -38,6 +44,14 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.role == 'owner'
           && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid
+        ) || (
+          signedIn()
+          && memberUid == request.auth.uid
+          && request.resource.data.uid == request.auth.uid
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email))
+          && get(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email)).data.email == request.auth.token.email
+          && request.resource.data.email == request.auth.token.email
+          && request.resource.data.role == get(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email)).data.role
         ) || (
           isOwner(workspaceId)
           && request.resource.data.role in ['editor', 'viewer']
