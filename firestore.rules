@@ -42,7 +42,30 @@ service cloud.firestore {
       }
       match /budgets/{budgetId} {
         allow read: if isMember(workspaceId);
-        allow create, update: if canWrite(workspaceId) && request.resource.data.category in ['food', 'transport', 'bills', 'groceries', 'shopping', 'health', 'mobile', 'family', 'other'] && request.resource.data.month is string && request.resource.data.month.size() == 7 && request.resource.data.month[4] == '-' && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000000;
+        allow create, update: if canWrite(workspaceId) && request.resource.data.category in ['food', 'transport', 'bills', 'groceries', 'shopping', 'health', 'mobile', 'family', 'other'] && request.resource.data.month is string && request.resource.data.month.size() == 7 && request.resource.data.month.matches('^[0-9]{4}-[0-9]{2} && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000000;
+        allow delete: if canWrite(workspaceId);
+      }
+      match /savingsGoals/{goalId} {
+        allow read: if isMember(workspaceId);
+        allow create: if canWrite(workspaceId) && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80 && request.resource.data.target is number && request.resource.data.target > 0 && request.resource.data.saved == 0;
+        allow update: if canWrite(workspaceId) && request.resource.data.title == resource.data.title && request.resource.data.target == resource.data.target && request.resource.data.saved is number && request.resource.data.saved >= resource.data.saved && request.resource.data.saved <= 1000000000000;
+        allow delete: if canWrite(workspaceId);
+      }
+      match /recurringExpenses/{reminderId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canWrite(workspaceId) && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80 && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000000 && request.resource.data.category in ['food', 'transport', 'bills', 'groceries', 'shopping', 'health', 'mobile', 'family', 'other'] && request.resource.data.interval in ['weekly', 'monthly', 'yearly'] && request.resource.data.nextDueAt is number && request.resource.data.active == true;
+        allow delete: if canWrite(workspaceId);
+      }
+      match /transactions/{txId} {
+        allow read: if isMember(workspaceId);
+        allow create, update: if canWrite(workspaceId) && request.resource.data.type in ['expense', 'income'] && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.date is number && request.resource.data.category is string && request.resource.data.method is string;
+        allow delete: if canWrite(workspaceId);
+      }
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+) && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000000;
         allow delete: if canWrite(workspaceId);
       }
       match /savingsGoals/{goalId} {
