@@ -1,5 +1,4 @@
 const FIREBASE_API_KEY = "AIzaSyArVKU-uujw20JAQnt50xN_ODWXyilbEO0";
-const FIREBASE_PROJECT_ID = "personal-dairy-98";
 const recentRequests = new Map();
 
 export default async function handler(req, res) {
