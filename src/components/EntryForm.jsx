@@ -7,7 +7,7 @@ import { inputCls } from './ui';
 export default function EntryForm({ initial, currency, onSubmit, submitLabel = 'Save', resetAfter = false }) {
   const [type, setType] = useState(initial?.type || 'expense');
   const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
-  const [category, setCategory] = useState(initial?.category || 'food');
+  const [category, setCategory] = useState(() => initial?.type === 'income' ? (INCOME_CATEGORIES.some((item) => item.id === initial.category) ? initial.category : 'salary') : (initial?.category || 'food'));
   const [method, setMethod] = useState(initial?.method || 'cash');
   const [dateStr, setDateStr] = useState(() => toLocalInput(initial?.date || Date.now()));
   const [note, setNote] = useState(initial?.note || '');
