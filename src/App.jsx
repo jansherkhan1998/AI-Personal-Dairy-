@@ -4,6 +4,7 @@ import {
   BarChart3,
   Building2,
   BookOpen,
+  Bot,
   CheckCircle2,
   CloudOff,
   History as HistoryIcon,
@@ -25,6 +26,7 @@ import HistoryTab from './components/HistoryTab';
 import StatsTab from './components/StatsTab';
 import SettingsTab from './components/SettingsTab';
 import ConstructionTab from './components/ConstructionTab';
+import AssistantTab from './components/AssistantTab';
 import { cardCls } from './components/ui';
 
 const TABS = [
@@ -33,6 +35,7 @@ const TABS = [
   ['history', 'History', HistoryIcon],
   ['stats', 'Stats', BarChart3],
   ['settings', 'Settings', SettingsIcon],
+  ['assistant', 'AI', Bot],
 ];
 
 const TOAST_STYLES = {
@@ -222,6 +225,7 @@ export default function App() {
           <HistoryTab txs={txs} loading={loading} currency={currency} onUpdate={handleUpdate} onDelete={handleDelete} />
         )}
         {tab === 'stats' && <StatsTab txs={txs} currency={currency} onRestore={handleRestore} showToast={showToast} />}
+        {tab === 'assistant' && <AssistantTab txs={txs} obligations={construction.obligations} payments={construction.payments} currency={currency} />}
         {tab === 'settings' && (
           <SettingsTab
             workspace={workspace}
@@ -241,7 +245,7 @@ export default function App() {
 
       {/* Bottom navigation */}
       <nav className="shrink-0 border-t border-slate-800 bg-slate-900 pb-[env(safe-area-inset-bottom)]">
-        <ul className="grid grid-cols-5">
+        <ul className="grid grid-cols-6">
           {TABS.map(([id, label, Icon]) => (
             <li key={id}>
               <button
