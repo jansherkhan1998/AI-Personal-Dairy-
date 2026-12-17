@@ -8,6 +8,7 @@ import Modal from './Modal';
 import ConfirmDialog from './ConfirmDialog';
 import PinDialog from './PinDialog';
 import WorkspaceKeyForm from './WorkspaceKeyForm';
+import { inviteWorkspaceMember } from '../data';
 
 const CURRENCY_CHIPS = ['Rs.', 'PKR', '$', '€', '£', 'AED'];
 
@@ -28,6 +29,9 @@ export default function SettingsTab({
   const [changingKey, setChangingKey] = useState(false);
   const [confirmKey, setConfirmKey] = useState(null);
   const [pinMode, setPinMode] = useState(null);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState('editor');
+  const [inviting, setInviting] = useState(false);
 
   const masked = workspace.length > 4 ? `${workspace.slice(0, 2)}${'•'.repeat(Math.max(workspace.length - 4, 4))}${workspace.slice(-2)}` : '••••';
 
@@ -63,6 +67,30 @@ export default function SettingsTab({
         <button type="button" className={`${btnGhost} w-full`} onClick={() => setChangingKey(true)}>
           Switch workspace
         </button>
+      </section>
+
+      {/* Workspace members */}
+      <section className={`${cardCls} space-y-3 p-4`}>
+        <h2 className="font-semibold">Invite a workspace member</h2>
+        <p className="text-xs text-slate-500">Invite someone by their Firebase sign-in email. After they sign in with that exact email, they can enter this Workspace ID to join. Only the workspace owner can issue invitations.</p>
+        <form className="space-y-2" onSubmit={async (e) => {
+          e.preventDefault();
+          setInviting(true);
+          try {
+            await inviteWorkspaceMember(workspace, inviteEmail, inviteRole);
+            showToast('Invitation created. Share the Workspace ID with the invited person.');
+            setInviteEmail('');
+          } catch (err) {
+            showToast(err.code === 'permission-denied' ? 'Only the workspace owner can invite members.' : (err.message || 'Could not create invitation.'), 'error');
+          } finally { setInviting(false); }
+        }}>
+          <input className={inputCls} type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="member@example.com"/>
+          <select className={inputCls} value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
+            <option value="editor">Editor — can add, edit and delete records</option>
+            <option value="viewer">Viewer — read-only access</option>
+          </select>
+          <button disabled={inviting} className={btnGhost + ' w-full'}>{inviting ? 'Creating invitation…' : 'Create invitation'}</button>
+        </form>
       </section>
 
       {/* Currency */}
