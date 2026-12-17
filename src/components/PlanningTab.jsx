@@ -13,7 +13,7 @@ const nextDate = (value, interval) => {
   return d.getTime();
 };
 
-export default function PlanningTab({ currency, budgets, goals, recurring, onSaveBudget, onDeleteBudget, onSaveGoal, onContribute, onDeleteGoal, onSaveRecurring, onRecordRecurring, onDeleteRecurring }) {
+export default function PlanningTab({ currency, txs, budgets, goals, recurring, onSaveBudget, onDeleteBudget, onSaveGoal, onContribute, onDeleteGoal, onSaveRecurring, onRecordRecurring, onDeleteRecurring }) {
   const [budgetCategory, setBudgetCategory] = useState(CATEGORIES[0].id);
   const [budgetAmount, setBudgetAmount] = useState('');
   const [goalTitle, setGoalTitle] = useState('');
@@ -25,7 +25,7 @@ export default function PlanningTab({ currency, budgets, goals, recurring, onSav
   const [billInterval, setBillInterval] = useState('monthly');
   const [billDate, setBillDate] = useState(today());
   const month = monthKey(Date.now());
-  const monthBudgets = budgets.filter((b) => b.month === month);
+  const monthBudgets = budgets.filter((b) => b.month === month).map((b) => ({ ...b, spent: txs.filter(t => t.type === 'expense' && t.category === b.category && monthKey(t.date) === month).reduce((sum, t) => sum + Number(t.amount || 0), 0) }));
 
   const saveBudget = (e) => {
     e.preventDefault();
