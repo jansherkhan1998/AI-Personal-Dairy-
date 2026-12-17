@@ -225,7 +225,7 @@ export default function App() {
           <HistoryTab txs={txs} loading={loading} currency={currency} onUpdate={handleUpdate} onDelete={handleDelete} />
         )}
         {tab === 'stats' && <StatsTab txs={txs} currency={currency} onRestore={handleRestore} showToast={showToast} />}\n        {tab === 'planning' && <PlanningTab txs={txs} currency={currency} budgets={planning.budgets} goals={planning.goals} recurring={planning.recurring} onSaveBudget={handleSaveBudget} onDeleteBudget={handleDeleteBudget} onSaveGoal={handleSaveGoal} onContribute={handleContribute} onDeleteGoal={handleDeleteGoal} onSaveRecurring={handleSaveRecurring} onRecordRecurring={handleRecordRecurring} onDeleteRecurring={handleDeleteRecurring} />}
-        {tab === 'assistant' && <AssistantTab txs={txs} obligations={construction.obligations} payments={construction.payments} currency={currency} />}
+        {tab === 'assistant' && <AssistantTab workspace={workspace} txs={txs} obligations={construction.obligations} payments={construction.payments} currency={currency} />}
         {tab === 'settings' && (
           <SettingsTab
             workspace={workspace}
