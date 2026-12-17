@@ -6,12 +6,11 @@ import {
   onSnapshot,
   query,
   setDoc,
-  getDoc,
   runTransaction,
   writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase';
-import { CATEGORIES, METHODS } from './constants';
+import { CATEGORIES, INCOME_CATEGORIES, METHODS } from './constants';
 
 const txCol = (ws) => collection(db, 'workspaces', ws, 'transactions');
 
@@ -118,7 +117,7 @@ export function parseBackup(text) {
     const item = {
       type: r.type === 'income' ? 'income' : 'expense',
       amount: Math.round(amount * 100) / 100,
-      category: CATEGORIES.some((c) => c.id === r.category) ? r.category : 'other',
+      category: [...CATEGORIES, ...INCOME_CATEGORIES].some((c) => c.id === r.category) ? r.category : (r.type === 'income' ? 'salary' : 'other'),
       method: METHODS.some((m) => m.id === r.method) ? r.method : 'cash',
       note: String(r.note ?? '').slice(0, 500),
       date,
