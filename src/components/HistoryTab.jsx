@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Search, SlidersHorizontal, Pencil, Trash2, X, Inbox } from 'lucide-react';
-import { CATEGORIES, METHODS, getCategory, getMethod } from '../constants';
+import { CATEGORIES, INCOME_CATEGORIES, METHODS, getCategory, getMethod } from '../constants';
 import { formatDateTime, money, parseDateInput, presetRange } from '../utils';
 import EntryForm from './EntryForm';
 import Modal from './Modal';
@@ -189,7 +189,7 @@ export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete 
             Category
             <select value={cat} onChange={(e) => setCat(e.target.value)} className={`${selectCls} mt-1`}>
               <option value="all">All categories</option>
-              {CATEGORIES.map((c) => (
+              {[...CATEGORIES, ...INCOME_CATEGORIES].map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.label}
                 </option>

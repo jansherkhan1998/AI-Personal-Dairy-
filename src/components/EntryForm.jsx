@@ -1,19 +1,28 @@
 import { useState } from 'react';
 import { ArrowDownCircle, ArrowUpCircle } from 'lucide-react';
-import { CATEGORIES, METHODS } from '../constants';
+import { CATEGORIES, INCOME_CATEGORIES, METHODS } from '../constants';
 import { fromLocalInput, toLocalInput } from '../utils';
 import { inputCls } from './ui';
 
 export default function EntryForm({ initial, currency, onSubmit, submitLabel = 'Save', resetAfter = false }) {
   const [type, setType] = useState(initial?.type || 'expense');
   const [amount, setAmount] = useState(initial ? String(initial.amount) : '');
-  const [category, setCategory] = useState(initial?.category || 'food');
+  const [category, setCategory] = useState(() => initial?.type === 'income' ? (INCOME_CATEGORIES.some((item) => item.id === initial.category) ? initial.category : 'salary') : (initial?.category || 'food'));
   const [method, setMethod] = useState(initial?.method || 'cash');
   const [dateStr, setDateStr] = useState(() => toLocalInput(initial?.date || Date.now()));
   const [note, setNote] = useState(initial?.note || '');
   const [error, setError] = useState('');
 
   const isExpense = type === 'expense';
+  const categories = isExpense ? CATEGORIES : INCOME_CATEGORIES;
+
+  const changeType = (nextType) => {
+    setType(nextType);
+    const nextCategories = nextType === 'expense' ? CATEGORIES : INCOME_CATEGORIES;
+    if (!nextCategories.some((item) => item.id === category)) {
+      setCategory(nextType === 'expense' ? 'food' : 'salary');
+    }
+  };
 
   const onAmount = (e) => {
     let v = e.target.value.replace(/,/g, '.').replace(/[^0-9.]/g, '');
@@ -51,7 +60,7 @@ export default function EntryForm({ initial, currency, onSubmit, submitLabel = '
       <div className="grid grid-cols-2 gap-1 rounded-2xl bg-slate-800 p-1">
         <button
           type="button"
-          onClick={() => setType('expense')}
+          onClick={() => changeType('expense')}
           className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition ${
             isExpense ? 'bg-rose-500 text-white' : 'text-slate-400'
           }`}
@@ -60,7 +69,7 @@ export default function EntryForm({ initial, currency, onSubmit, submitLabel = '
         </button>
         <button
           type="button"
-          onClick={() => setType('income')}
+          onClick={() => changeType('income')}
           className={`flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition ${
             !isExpense ? 'bg-emerald-500 text-slate-950' : 'text-slate-400'
           }`}
@@ -89,7 +98,7 @@ export default function EntryForm({ initial, currency, onSubmit, submitLabel = '
       <div>
         <label className="mb-2 block text-xs font-semibold uppercase tracking-wide text-slate-500">Category</label>
         <div className="grid grid-cols-3 gap-2">
-          {CATEGORIES.map((c) => {
+          {categories.map((c) => {
             const Icon = c.icon;
             const active = category === c.id;
             return (

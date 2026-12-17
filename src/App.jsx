@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
+  Building2,
   BookOpen,
   CheckCircle2,
   CloudOff,
@@ -14,7 +15,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useLocalStorage, useOnline } from './hooks';
-import { removeTransaction, restoreTransactions, saveTransaction, useTransactions } from './data';
+import { removeTransaction, restoreTransactions, saveTransaction, useTransactions, ensureWorkspaceAccess, useConstructionRecords, saveConstructionObligation, recordConstructionPayment } from './data';
+import { auth } from './auth';
 import { endOfDay, money, startOfDay } from './utils';
 import SetupScreen from './components/SetupScreen';
 import LockScreen from './components/LockScreen';
@@ -22,10 +24,12 @@ import EntryForm from './components/EntryForm';
 import HistoryTab from './components/HistoryTab';
 import StatsTab from './components/StatsTab';
 import SettingsTab from './components/SettingsTab';
+import ConstructionTab from './components/ConstructionTab';
 import { cardCls } from './components/ui';
 
 const TABS = [
   ['home', 'Home', HomeIcon],
+  ['construction', 'Construction', Building2],
   ['history', 'History', HistoryIcon],
   ['stats', 'Stats', BarChart3],
   ['settings', 'Settings', SettingsIcon],
@@ -45,10 +49,30 @@ export default function App() {
   const [locked, setLocked] = useState(!!pinHash);
   const [tab, setTab] = useState('home');
   const [toast, setToast] = useState(null);
+  const [workspaceReady, setWorkspaceReady] = useState(false);
+  const [workspaceAccessError, setWorkspaceAccessError] = useState('');
 
   const currency = (rawCurrency || '').trim() || 'Rs.';
   const online = useOnline();
-  const { txs, loading, pending, error } = useTransactions(workspace);
+  const { txs, loading, pending, error } = useTransactions(workspaceReady ? workspace : '');
+  const construction = useConstructionRecords(workspaceReady ? workspace : '');
+
+  useEffect(() => {
+    let active = true;
+    setWorkspaceReady(false);
+    setWorkspaceAccessError('');
+    if (!workspace || !auth.currentUser) return () => { active = false; };
+    ensureWorkspaceAccess(workspace, auth.currentUser)
+      .then((allowed) => {
+        if (!active) return;
+        if (allowed) setWorkspaceReady(true);
+        else setWorkspaceAccessError('This workspace is already claimed by another account. Ask its owner to invite you.');
+      })
+      .catch((err) => {
+        if (active) setWorkspaceAccessError(err.message || 'Could not verify workspace access.');
+      });
+    return () => { active = false; };
+  }, [workspace]);
 
   // ----- Toasts -----
   const toastTimer = useRef(null);
@@ -90,6 +114,8 @@ export default function App() {
   const handleAdd = (data) => trackWrite(saveTransaction(workspace, data).promise, 'Saved');
   const handleUpdate = (id, data) => trackWrite(saveTransaction(workspace, { ...data, id }).promise, 'Updated');
   const handleDelete = (id) => trackWrite(removeTransaction(workspace, id), 'Deleted');
+  const handleAddConstructionObligation = (item) => trackWrite(saveConstructionObligation(workspace, item), 'Saved construction expense');
+  const handleAddConstructionPayment = (payment) => trackWrite(recordConstructionPayment(workspace, payment), 'Saved installment');
   const handleRestore = (items) => {
     const { count, promise } = restoreTransactions(workspace, items);
     trackWrite(promise, `Restored ${count} record${count === 1 ? '' : 's'}`);
@@ -128,6 +154,8 @@ export default function App() {
     );
   }
   if (!workspace) return <SetupScreen onDone={setWorkspace} />;
+  if (workspaceAccessError) return <div className='mx-auto flex min-h-[100dvh] max-w-lg flex-col justify-center bg-slate-950 px-6 text-center'><h1 className='text-xl font-bold'>Workspace access required</h1><p className='mt-3 text-sm text-rose-300'>{workspaceAccessError}</p><button className='mt-5 rounded-xl bg-emerald-500 px-4 py-3 font-semibold text-slate-950' onClick={() => setWorkspace('')}>Choose another workspace</button></div>;
+  if (!workspaceReady) return <div className='flex min-h-[100dvh] items-center justify-center bg-slate-950 text-emerald-300'>Securing your workspace…</div>;
 
   const pill = !online
     ? { text: 'Offline', cls: 'bg-amber-500/20 text-amber-300', Icon: WifiOff, spin: false }
@@ -189,6 +217,7 @@ export default function App() {
           </div>
         </div>
 
+        {tab === 'construction' && <ConstructionTab currency={currency} obligations={construction.obligations} payments={construction.payments} onAddObligation={handleAddConstructionObligation} onAddPayment={handleAddConstructionPayment} />}
         {tab === 'history' && (
           <HistoryTab txs={txs} loading={loading} currency={currency} onUpdate={handleUpdate} onDelete={handleDelete} />
         )}
@@ -212,7 +241,7 @@ export default function App() {
 
       {/* Bottom navigation */}
       <nav className="shrink-0 border-t border-slate-800 bg-slate-900 pb-[env(safe-area-inset-bottom)]">
-        <ul className="grid grid-cols-4">
+        <ul className="grid grid-cols-5">
           {TABS.map(([id, label, Icon]) => (
             <li key={id}>
               <button
