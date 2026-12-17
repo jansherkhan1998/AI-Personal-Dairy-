@@ -176,7 +176,7 @@ export async function ensureWorkspaceAccess(workspace, user) {
 
 export function encodeInviteEmail(email) {
   if (!email || !email.includes('@')) return '';
-  return btoa(email.trim().toLowerCase()).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+  return btoa(email.trim().toLowerCase()).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
 export async function inviteWorkspaceMember(workspace, email, role) {
