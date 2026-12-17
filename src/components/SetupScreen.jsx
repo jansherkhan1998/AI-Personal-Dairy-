@@ -10,8 +10,7 @@ export default function SetupScreen({ onDone }) {
         </div>
         <h1 className="text-2xl font-bold">Welcome to Personal Diary</h1>
         <p className="mt-2 text-sm text-slate-400">
-          Choose a <span className="font-semibold text-slate-200">Secret Workspace Key</span>. It keeps your records
-          separate from everyone else's - no email or password needed.
+          Choose a <span className="font-semibold text-slate-200">Workspace ID</span> for your records. Your signed-in account and workspace membership protect access.
         </p>
       </div>
 
@@ -22,9 +21,7 @@ export default function SetupScreen({ onDone }) {
       <div className="mt-5 flex gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-sm text-slate-400">
         <ShieldCheck className="mt-0.5 shrink-0 text-emerald-400" size={18} />
         <p>
-          Enter the <b className="text-slate-200">same key</b> on another phone or browser to see the same records
-          instantly. Anyone who knows your key can read your data, so make it long and keep it private. Tip: tap
-          Generate for a strong random key and save it somewhere safe.
+          Use the same Workspace ID on another device only when you intend to access the same workspace. Access is granted through authenticated workspace membership, not by knowing the ID alone. Save your ID somewhere safe.
         </p>
       </div>
     </div>
