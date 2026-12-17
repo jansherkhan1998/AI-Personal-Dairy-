@@ -99,9 +99,9 @@ export default function SettingsTab({
                 </div>
               </div>
             ))}
-            <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 p-3">
-              <div className="flex items-center gap-2 text-sm font-semibold text-sky-300"><Sparkles size={16} /> AI assistant — planned</div>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">AI features are not available yet. A future assistant could answer questions about your records, summarize spending, explain construction balances and help you understand the app. This guide works now without AI.</p>
+            <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-emerald-300"><Sparkles size={16} /> AI assistant — available</div>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">Open the AI tab to ask questions about the financial summary and construction ledger currently loaded in your workspace.</p>
             </div>
           </div>
         )}
