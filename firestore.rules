@@ -33,7 +33,8 @@ service cloud.firestore {
       match /invitations/{inviteEmail} {
         allow read: if isOwner(workspaceId)
           || (signedIn() && (resource == null || resource.data.email == request.auth.token.email));
-        allow create, update, delete: if isOwner(workspaceId);
+        allow create, update: if isOwner(workspaceId);
+        allow delete: if isOwner(workspaceId) || (signedIn() && resource.data.email == request.auth.token.email);
       }
 
       match /members/{memberUid} {
