@@ -29,10 +29,10 @@ export default async function handler(req, res) {
     const recent = (recentRequests.get(user.localId) || []).filter((time) => time > windowStart);
     if (recent.length >= 8) return res.status(429).json({ error: "You've reached the short-term AI request limit. Please wait a minute and try again." });
     recent.push(now);
-    recentRequests.set(user.localId, recent);
+    recentRequests.set(user.localId, recent);\n    if (recentRequests.size > 5000) {\n      for (const [uid, times] of recentRequests) {\n        if (!times.some((time) => time > windowStart)) recentRequests.delete(uid);\n      }\n    }
 
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
-    const messages = Array.isArray(body.messages) ? body.messages.slice(-12) : [];
+    const messages = Array.isArray(body.messages) && body.messages.length <= 20 ? body.messages.slice(-12) : [];
     if (!messages.length || messages.some((m) => !["user", "assistant"].includes(m.role) || typeof m.content !== "string" || m.content.length > 4000)) {
       return res.status(400).json({ error: "Please send a valid chat message (up to 4,000 characters each)." });
     }
