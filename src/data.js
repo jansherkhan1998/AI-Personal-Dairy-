@@ -155,9 +155,43 @@ export async function ensureWorkspaceAccess(workspace, user) {
       });
       return true;
     }
-    return memberSnap.exists();
+    if (memberSnap.exists()) return true;
+    const inviteId = encodeInviteEmail(user.email || '');
+    if (!inviteId) return false;
+    const inviteRef = doc(db, 'workspaces', workspace, 'invitations', inviteId);
+    const inviteSnap = await transaction.get(inviteRef);
+    if (!inviteSnap.exists() || String(inviteSnap.data().email).toLowerCase() !== String(user.email || '').toLowerCase()) return false;
+    transaction.set(memberRef, {
+      uid: user.uid,
+      email: user.email || '',
+      displayName: user.displayName || '',
+      role: inviteSnap.data().role,
+      joinedAt: Date.now(),
+    });
+    transaction.delete(inviteRef);
+    return true;
   });
 }
+
+export function encodeInviteEmail(email) {
+  if (!email || !email.includes('@')) return '';
+  return btoa(email.trim().toLowerCase()).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/g, '');
+}
+
+export async function inviteWorkspaceMember(workspace, email, role) {
+  const normalized = email.trim().toLowerCase();
+  const inviteId = encodeInviteEmail(normalized);
+  if (!inviteId) throw new Error('Enter a valid email address.');
+  if (!['editor', 'viewer'].includes(role)) throw new Error('Choose Editor or Viewer.');
+  return setDoc(doc(db, 'workspaces', workspace, 'invitations', inviteId), {
+    email: normalized, role, invitedAt: Date.now(), invitedBy: authUserId(),
+  });
+}
+
+function authUserId() {
+  return db.app?.options?.projectId ? 'workspace-owner' : 'workspace-owner';
+}
+
 
 const constructionCol = (workspace) => collection(db, 'workspaces', workspace, 'constructionObligations');
 const constructionPaymentsCol = (workspace) => collection(db, 'workspaces', workspace, 'constructionPayments');
