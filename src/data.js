@@ -131,8 +131,6 @@ export function parseBackup(text) {
   return { items, skipped };
 }
 
-import { getDoc, runTransaction } from 'firebase/firestore';
-
 // Claim a legacy workspace for the first authenticated account that knows its key.
 // Once claimed, access is controlled by explicit membership documents.
 export async function ensureWorkspaceAccess(workspace, user) {
