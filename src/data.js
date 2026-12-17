@@ -6,6 +6,8 @@ import {
   onSnapshot,
   query,
   setDoc,
+  getDoc,
+  runTransaction,
   writeBatch,
 } from 'firebase/firestore';
 import { db } from './firebase';
@@ -127,4 +129,35 @@ export function parseBackup(text) {
     items.push(item);
   }
   return { items, skipped };
+}
+
+import { getDoc, runTransaction } from 'firebase/firestore';
+
+// Claim a legacy workspace for the first authenticated account that knows its key.
+// Once claimed, access is controlled by explicit membership documents.
+export async function ensureWorkspaceAccess(workspace, user) {
+  if (!workspace || !user?.uid) return false;
+  const workspaceRef = doc(db, 'workspaces', workspace);
+  const memberRef = doc(db, 'workspaces', workspace, 'members', user.uid);
+  return runTransaction(db, async (transaction) => {
+    const workspaceSnap = await transaction.get(workspaceRef);
+    const memberSnap = await transaction.get(memberRef);
+    if (!workspaceSnap.exists()) {
+      transaction.set(workspaceRef, {
+        ownerId: user.uid,
+        name: 'Personal workspace',
+        createdAt: Date.now(),
+        createdBy: user.uid,
+      });
+      transaction.set(memberRef, {
+        uid: user.uid,
+        email: user.email || '',
+        displayName: user.displayName || '',
+        role: 'owner',
+        joinedAt: Date.now(),
+      });
+      return true;
+    }
+    return memberSnap.exists();
+  });
 }
