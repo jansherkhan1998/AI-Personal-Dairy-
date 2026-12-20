@@ -203,42 +203,45 @@ export async function inviteWorkspaceMember(workspace, email, role) {
 
 const constructionCol = (workspace) => collection(db, 'workspaces', workspace, 'constructionObligations');
 const constructionPaymentsCol = (workspace) => collection(db, 'workspaces', workspace, 'constructionPayments');
+const constructionOptionsCol = (workspace) => collection(db, 'workspaces', workspace, 'constructionOptions');
+const constructionEntriesCol = (workspace) => collection(db, 'workspaces', workspace, 'constructionEntries');
 
 export function useConstructionRecords(workspace) {
-  const [state, setState] = useState({ obligations: [], payments: [], loading: !!workspace, error: null });
+  const [state, setState] = useState({ obligations: [], payments: [], options: [], entries: [], loading: !!workspace, error: null });
   useEffect(() => {
     if (!workspace) {
-      setState({ obligations: [], payments: [], loading: false, error: null });
+      setState({ obligations: [], payments: [], options: [], entries: [], loading: false, error: null });
       return undefined;
     }
-    let obligations = [];
-    let payments = [];
-    let obligationsReady = false;
-    let paymentsReady = false;
-    let failed = false;
-    const publish = () => setState({ obligations, payments, loading: !(obligationsReady && paymentsReady), error: null });
-    const fail = (error) => { if (!failed) { failed = true; setState((s) => ({ ...s, loading: false, error })); } };
-    const unsubObligations = onSnapshot(constructionCol(workspace), (snap) => {
-      obligations = snap.docs.map((d) => ({ ...d.data(), id: d.id, totalAmount: Number(d.data().totalAmount) || 0 }));
-      obligationsReady = true; publish();
-    }, fail);
-    const unsubPayments = onSnapshot(constructionPaymentsCol(workspace), (snap) => {
-      payments = snap.docs.map((d) => ({ ...d.data(), id: d.id, amount: Number(d.data().amount) || 0 }));
-      paymentsReady = true; publish();
-    }, fail);
-    return () => { unsubObligations(); unsubPayments(); };
+    let obligations = [], payments = [], options = [], entries = [];
+    let ready = 0, failed = false;
+    const publish = () => setState({ obligations, payments, options, entries, loading: ready < 4, error: null });
+    const fail = (error) => { if (!failed) { failed = true; setState((state) => ({ ...state, loading: false, error })); } };
+    const unsubs = [
+      onSnapshot(constructionCol(workspace), (snap) => { obligations = snap.docs.map((d) => ({ ...d.data(), id: d.id, totalAmount: Number(d.data().totalAmount) || 0 })); ready++; publish(); }, fail),
+      onSnapshot(constructionPaymentsCol(workspace), (snap) => { payments = snap.docs.map((d) => ({ ...d.data(), id: d.id, amount: Number(d.data().amount) || 0 })); ready++; publish(); }, fail),
+      onSnapshot(constructionOptionsCol(workspace), (snap) => { options = snap.docs.map((d) => ({ ...d.data(), id: d.id })); ready++; publish(); }, fail),
+      onSnapshot(constructionEntriesCol(workspace), (snap) => { entries = snap.docs.map((d) => ({ ...d.data(), id: d.id, amount: Number(d.data().amount) || 0, date: Number(d.data().date) || 0 })); ready++; publish(); }, fail),
+    ];
+    return () => unsubs.forEach((unsub) => unsub());
   }, [workspace]);
   return state;
 }
 
-export function saveConstructionObligation(workspace, item) {
-  const ref = doc(constructionCol(workspace));
-  return setDoc(ref, { ...item, createdAt: Date.now(), updatedAt: Date.now() }).then(() => ref.id);
+export function saveConstructionOption(workspace, option) {
+  const { id, ...data } = option;
+  const ref = id ? doc(constructionOptionsCol(workspace), id) : doc(constructionOptionsCol(workspace));
+  return setDoc(ref, { ...data, updatedAt: Date.now(), ...(id ? {} : { createdAt: Date.now() }) }, { merge: true });
 }
 
-export function recordConstructionPayment(workspace, payment) {
-  const ref = doc(constructionPaymentsCol(workspace));
-  return setDoc(ref, { ...payment, createdAt: Date.now() });
+export function saveConstructionEntry(workspace, entry) {
+  const { id, ...data } = entry;
+  const ref = id ? doc(constructionEntriesCol(workspace), id) : doc(constructionEntriesCol(workspace));
+  return setDoc(ref, { ...data, updatedAt: Date.now(), ...(id ? {} : { createdAt: Date.now() }) }, { merge: true });
+}
+
+export function deleteConstructionEntry(workspace, id) {
+  return deleteDoc(doc(constructionEntriesCol(workspace), id));
 }
 
 
