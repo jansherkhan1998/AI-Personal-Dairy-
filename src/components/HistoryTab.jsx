@@ -287,7 +287,7 @@ export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete,
                     {money(t.amount, currency)}
                   </div>
                   <div className="mt-1 flex justify-end gap-1">
-                    {!t.isConstruction && <button
+                    {!t.isConstruction && <><button
                       type="button"
                       aria-label="Edit"
                       onClick={() => setEditing(t)}
@@ -302,7 +302,7 @@ export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete,
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-rose-400"
                     >
                       <Trash2 size={16} />
-                    </button>}
+                    </button></>}
                   </div>
                 </div>
               </li>
