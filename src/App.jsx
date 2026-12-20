@@ -17,7 +17,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { useLocalStorage, useOnline } from './hooks';
-import { removeTransaction, restoreTransactions, saveTransaction, useTransactions, ensureWorkspaceAccess, useConstructionRecords, saveConstructionObligation, recordConstructionPayment, usePlanningRecords, saveBudget, deleteBudget, saveSavingsGoal, contributeSavings, deleteSavingsGoal, saveRecurringExpense, recordRecurringExpense, deleteRecurringExpense } from './data';
+import { removeTransaction, restoreTransactions, saveTransaction, useTransactions, ensureWorkspaceAccess, useConstructionRecords, saveConstructionOption, saveConstructionEntry, deleteConstructionEntry, usePlanningRecords, saveBudget, deleteBudget, saveSavingsGoal, contributeSavings, deleteSavingsGoal, saveRecurringExpense, recordRecurringExpense, deleteRecurringExpense } from './data';
 import { auth } from './auth';
 import { endOfDay, money, startOfDay } from './utils';
 import SetupScreen from './components/SetupScreen';
@@ -121,8 +121,9 @@ export default function App() {
   const handleAdd = (data) => trackWrite(saveTransaction(workspace, data).promise, 'Saved');
   const handleUpdate = (id, data) => trackWrite(saveTransaction(workspace, { ...data, id }).promise, 'Updated');
   const handleDelete = (id) => trackWrite(removeTransaction(workspace, id), 'Deleted');
-  const handleAddConstructionObligation = (item) => trackWrite(saveConstructionObligation(workspace, item), 'Saved construction expense');
-  const handleAddConstructionPayment = (payment) => trackWrite(recordConstructionPayment(workspace, payment), 'Saved installment');
+  const handleSaveConstructionOption = (option) => trackWrite(saveConstructionOption(workspace, option), 'Construction option saved');
+  const handleSaveConstructionEntry = (entry) => trackWrite(saveConstructionEntry(workspace, entry), 'Construction payment saved');
+  const handleDeleteConstructionEntry = (id) => trackWrite(deleteConstructionEntry(workspace, id), 'Construction payment deleted');
   const handleSaveBudget = (item) => trackWrite(saveBudget(workspace, item), 'Budget saved');
   const handleDeleteBudget = (id) => trackWrite(deleteBudget(workspace, id), 'Budget removed');
   const handleSaveGoal = (item) => trackWrite(saveSavingsGoal(workspace, item), 'Savings goal created');
@@ -232,9 +233,9 @@ export default function App() {
           </div>
         </div>
 
-        {tab === 'construction' && <ConstructionTab currency={currency} obligations={construction.obligations} payments={construction.payments} onAddObligation={handleAddConstructionObligation} onAddPayment={handleAddConstructionPayment} />}
+        {tab === 'construction' && <ConstructionTab currency={currency} obligations={construction.obligations} payments={construction.payments} options={construction.options} entries={construction.entries} loading={construction.loading} onSaveOption={handleSaveConstructionOption} onSaveEntry={handleSaveConstructionEntry} onDeleteEntry={handleDeleteConstructionEntry} />}
         {tab === 'history' && (
-          <HistoryTab txs={txs} loading={loading} currency={currency} onUpdate={handleUpdate} onDelete={handleDelete} />
+          <HistoryTab txs={txs} loading={loading} currency={currency} onUpdate={handleUpdate} onDelete={handleDelete} constructionEntries={construction.entries} constructionOptions={construction.options} constructionObligations={construction.obligations} constructionPayments={construction.payments} />
         )}
         {tab === 'stats' && <StatsTab txs={txs} currency={currency} onRestore={handleRestore} showToast={showToast} />}
         {tab === 'planning' && <PlanningTab txs={txs} currency={currency} budgets={planning.budgets} goals={planning.goals} recurring={planning.recurring} onSaveBudget={handleSaveBudget} onDeleteBudget={handleDeleteBudget} onSaveGoal={handleSaveGoal} onContribute={handleContribute} onDeleteGoal={handleDeleteGoal} onSaveRecurring={handleSaveRecurring} onRecordRecurring={handleRecordRecurring} onDeleteRecurring={handleDeleteRecurring} />}
