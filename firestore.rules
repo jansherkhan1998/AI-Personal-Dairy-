@@ -2,89 +2,153 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
-    function isMember(workspaceId) {
-      return signedIn() && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    function signedIn() {
+      return request.auth != null;
     }
+
+    function isMember(workspaceId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    }
+
     function role(workspaceId) {
       return get(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid)).data.role;
     }
-    function canWrite(workspaceId) { return isMember(workspaceId) && role(workspaceId) in ['owner', 'editor']; }
-    function isOwner(workspaceId) { return isMember(workspaceId) && role(workspaceId) == 'owner'; }
+
+    function canWrite(workspaceId) {
+      return isMember(workspaceId) && role(workspaceId) in ['owner', 'editor'];
+    }
+
+    function isOwner(workspaceId) {
+      return isMember(workspaceId) && role(workspaceId) == 'owner';
+    }
 
     match /workspaces/{workspaceId} {
       allow create: if signedIn() && request.resource.data.ownerId == request.auth.uid;
-      allow read: if isMember(workspaceId) || (signedIn() && (!exists(/databases/$(database)/documents/workspaces/$(workspaceId)) || exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email))));
+      allow read: if isMember(workspaceId)
+        || (signedIn()
+          && (!exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+            || exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email))));
       allow update: if isOwner(workspaceId) && request.resource.data.ownerId == resource.data.ownerId;
       allow delete: if isOwner(workspaceId);
 
       match /invitations/{inviteEmail} {
-        allow read: if isOwner(workspaceId) || (signedIn() && (resource == null || resource.data.email == request.auth.token.email));
+        allow read: if isOwner(workspaceId)
+          || (signedIn() && (resource == null || resource.data.email == request.auth.token.email));
         allow create, update: if isOwner(workspaceId);
-        allow delete: if isOwner(workspaceId) || (signedIn() && resource.data.email == request.auth.token.email);
+        allow delete: if isOwner(workspaceId)
+          || (signedIn() && resource.data.email == request.auth.token.email);
       }
+
       match /members/{memberUid} {
         allow read: if isMember(workspaceId) || (signedIn() && memberUid == request.auth.uid);
-        allow create: if (signedIn() && memberUid == request.auth.uid && request.resource.data.uid == request.auth.uid && request.resource.data.role == 'owner' && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid) || (signedIn() && memberUid == request.auth.uid && request.resource.data.uid == request.auth.uid && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email)) && get(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email)).data.email == request.auth.token.email && request.resource.data.email == request.auth.token.email && request.resource.data.role == get(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email)).data.role) || (isOwner(workspaceId) && request.resource.data.role in ['editor', 'viewer'] && request.resource.data.uid == memberUid);
-        allow update: if isOwner(workspaceId) && request.resource.data.uid == resource.data.uid && request.resource.data.role in ['owner', 'editor', 'viewer'];
+        allow create: if
+          (signedIn()
+            && memberUid == request.auth.uid
+            && request.resource.data.uid == request.auth.uid
+            && request.resource.data.role == 'owner'
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid)
+          || (signedIn()
+            && memberUid == request.auth.uid
+            && request.resource.data.uid == request.auth.uid
+            && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email))
+            && get(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email)).data.email == request.auth.token.email
+            && request.resource.data.email == request.auth.token.email
+            && request.resource.data.role == get(/databases/$(database)/documents/workspaces/$(workspaceId)/invitations/$(request.auth.token.email)).data.role)
+          || (isOwner(workspaceId)
+            && request.resource.data.role in ['editor', 'viewer']
+            && request.resource.data.uid == memberUid);
+        allow update: if isOwner(workspaceId)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.role in ['owner', 'editor', 'viewer'];
         allow delete: if isOwner(workspaceId) && memberUid != request.auth.uid;
       }
+
       match /constructionObligations/{obligationId} {
         allow read: if isMember(workspaceId);
-        allow create, update: if canWrite(workspaceId) && request.resource.data.totalAmount is number && request.resource.data.totalAmount > 0 && request.resource.data.title is string && request.resource.data.kind in ['contractor', 'supplier', 'guard', 'labour', 'other'];
+        allow create, update: if canWrite(workspaceId)
+          && request.resource.data.totalAmount is number
+          && request.resource.data.totalAmount > 0
+          && request.resource.data.title is string
+          && request.resource.data.kind in ['contractor', 'supplier', 'guard', 'labour', 'other'];
         allow delete: if canWrite(workspaceId);
       }
+
       match /constructionPayments/{paymentId} {
         allow read: if isMember(workspaceId);
-        allow create: if canWrite(workspaceId) && request.resource.data.obligationId is string && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.date is number && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/constructionObligations/$(request.resource.data.obligationId)) && request.resource.data.amount <= get(/databases/$(database)/documents/workspaces/$(workspaceId)/constructionObligations/$(request.resource.data.obligationId)).data.totalAmount;
+        allow create: if canWrite(workspaceId)
+          && request.resource.data.obligationId is string
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.date is number
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/constructionObligations/$(request.resource.data.obligationId))
+          && request.resource.data.amount <= get(/databases/$(database)/documents/workspaces/$(workspaceId)/constructionObligations/$(request.resource.data.obligationId)).data.totalAmount;
         allow update: if false;
         allow delete: if isOwner(workspaceId);
       }
+
       match /budgets/{budgetId} {
         allow read: if isMember(workspaceId);
-        allow create, update: if canWrite(workspaceId) && request.resource.data.category in ['food', 'transport', 'bills', 'groceries', 'shopping', 'health', 'mobile', 'family', 'other'] && request.resource.data.month is string && request.resource.data.month.size() == 7 && request.resource.data.month.matches('^[0-9]{4}-[0-9]{2} && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000000;
+        allow create, update: if canWrite(workspaceId)
+          && request.resource.data.category in ['food', 'transport', 'bills', 'groceries', 'shopping', 'health', 'mobile', 'family', 'other']
+          && request.resource.data.month is string
+          && request.resource.data.month.size() == 7
+          && request.resource.data.month.matches('^[0-9]{4}-[0-9]{2}$')
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.amount <= 1000000000000;
         allow delete: if canWrite(workspaceId);
       }
+
       match /savingsGoals/{goalId} {
         allow read: if isMember(workspaceId);
-        allow create: if canWrite(workspaceId) && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80 && request.resource.data.target is number && request.resource.data.target > 0 && request.resource.data.saved == 0;
-        allow update: if canWrite(workspaceId) && request.resource.data.title == resource.data.title && request.resource.data.target == resource.data.target && request.resource.data.saved is number && request.resource.data.saved >= resource.data.saved && request.resource.data.saved <= 1000000000000;
+        allow create: if canWrite(workspaceId)
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 80
+          && request.resource.data.target is number
+          && request.resource.data.target > 0
+          && request.resource.data.saved == 0;
+        allow update: if canWrite(workspaceId)
+          && request.resource.data.title == resource.data.title
+          && request.resource.data.target == resource.data.target
+          && request.resource.data.saved is number
+          && request.resource.data.saved >= resource.data.saved
+          && request.resource.data.saved <= 1000000000000;
         allow delete: if canWrite(workspaceId);
       }
+
       match /recurringExpenses/{reminderId} {
         allow read: if isMember(workspaceId);
-        allow create, update: if canWrite(workspaceId) && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80 && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000000 && request.resource.data.category in ['food', 'transport', 'bills', 'groceries', 'shopping', 'health', 'mobile', 'family', 'other'] && request.resource.data.interval in ['weekly', 'monthly', 'yearly'] && request.resource.data.nextDueAt is number && request.resource.data.active == true;
+        allow create, update: if canWrite(workspaceId)
+          && request.resource.data.title is string
+          && request.resource.data.title.size() > 0
+          && request.resource.data.title.size() <= 80
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.amount <= 1000000000000
+          && request.resource.data.category in ['food', 'transport', 'bills', 'groceries', 'shopping', 'health', 'mobile', 'family', 'other']
+          && request.resource.data.interval in ['weekly', 'monthly', 'yearly']
+          && request.resource.data.nextDueAt is number
+          && request.resource.data.active == true;
         allow delete: if canWrite(workspaceId);
       }
+
       match /transactions/{txId} {
         allow read: if isMember(workspaceId);
-        allow create, update: if canWrite(workspaceId) && request.resource.data.type in ['expense', 'income'] && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.date is number && request.resource.data.category is string && request.resource.data.method is string;
+        allow create, update: if canWrite(workspaceId)
+          && request.resource.data.type in ['expense', 'income']
+          && request.resource.data.amount is number
+          && request.resource.data.amount > 0
+          && request.resource.data.date is number
+          && request.resource.data.category is string
+          && request.resource.data.method is string;
         allow delete: if canWrite(workspaceId);
       }
     }
-    match /{document=**} { allow read, write: if false; }
-  }
-}
-) && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000000;
-        allow delete: if canWrite(workspaceId);
-      }
-      match /savingsGoals/{goalId} {
-        allow read: if isMember(workspaceId);
-        allow create: if canWrite(workspaceId) && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80 && request.resource.data.target is number && request.resource.data.target > 0 && request.resource.data.saved == 0;
-        allow update: if canWrite(workspaceId) && request.resource.data.title == resource.data.title && request.resource.data.target == resource.data.target && request.resource.data.saved is number && request.resource.data.saved >= resource.data.saved && request.resource.data.saved <= 1000000000000;
-        allow delete: if canWrite(workspaceId);
-      }
-      match /recurringExpenses/{reminderId} {
-        allow read: if isMember(workspaceId);
-        allow create, update: if canWrite(workspaceId) && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 80 && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.amount <= 1000000000000 && request.resource.data.category in ['food', 'transport', 'bills', 'groceries', 'shopping', 'health', 'mobile', 'family', 'other'] && request.resource.data.interval in ['weekly', 'monthly', 'yearly'] && request.resource.data.nextDueAt is number && request.resource.data.active == true;
-        allow delete: if canWrite(workspaceId);
-      }
-      match /transactions/{txId} {
-        allow read: if isMember(workspaceId);
-        allow create, update: if canWrite(workspaceId) && request.resource.data.type in ['expense', 'income'] && request.resource.data.amount is number && request.resource.data.amount > 0 && request.resource.data.date is number && request.resource.data.category is string && request.resource.data.method is string;
-        allow delete: if canWrite(workspaceId);
-      }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
-    match /{document=**} { allow read, write: if false; }
   }
 }
