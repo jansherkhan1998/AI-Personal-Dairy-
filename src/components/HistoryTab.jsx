@@ -27,7 +27,7 @@ const SORTERS = {
   low: (a, b) => a.amount - b.amount,
 };
 
-export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete }) {
+export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete, constructionEntries = [], constructionOptions = [], constructionObligations = [], constructionPayments = [] }) {
   const [search, setSearch] = useState('');
   const [preset, setPreset] = useState('all');
   const [from, setFrom] = useState('');
@@ -41,6 +41,24 @@ export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete 
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
 
+  const allRecords = useMemo(() => {
+    const optionName = (id) => constructionOptions.find((item) => item.id === id)?.name || '';
+    const newConstruction = constructionEntries.map((entry) => {
+      const isContractor = entry.entryType === 'contractor';
+      const label = isContractor
+        ? ['Contractor', optionName(entry.contractorId) || entry.person, optionName(entry.floorId), optionName(entry.categoryId)].filter(Boolean).join(' · ')
+        : ['Other Construction', optionName(entry.categoryId), entry.person].filter(Boolean).join(' · ');
+      return { ...entry, id: 'construction-' + entry.id, type: 'expense', category: 'other', note: label + (entry.description ? ' · ' + entry.description : ''), isConstruction: true, sourceLabel: label };
+    });
+    const legacyConstruction = constructionPayments.map((payment) => {
+      const obligation = constructionObligations.find((item) => item.id === payment.obligationId);
+      if (!obligation) return null;
+      const label = (obligation.kind === 'contractor' ? 'Contractor' : 'Other Construction') + ' · ' + (obligation.counterparty || obligation.title || 'Older record') + ' · ' + (obligation.category || '');
+      return { ...payment, id: 'legacy-construction-' + payment.id, type: 'expense', category: 'other', note: label, isConstruction: true, sourceLabel: label };
+    }).filter(Boolean);
+    return [...txs, ...newConstruction, ...legacyConstruction];
+  }, [txs, constructionEntries, constructionOptions, constructionObligations, constructionPayments]);
+
   const filtered = useMemo(() => {
     let lo = -Infinity;
     let hi = Infinity;
@@ -52,7 +70,7 @@ export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete 
     }
     const q = search.trim().toLowerCase();
     const qNum = q.replace(/,/g, '');
-    return txs
+    return allRecords
       .filter((t) => {
         if (t.date < lo || t.date > hi) return false;
         if (cat !== 'all' && t.category !== cat) return false;
@@ -65,7 +83,7 @@ export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete 
         return true;
       })
       .sort(SORTERS[sort]);
-  }, [txs, search, preset, from, to, cat, method, type, sort]);
+  }, [allRecords, search, preset, from, to, cat, method, type, sort]);
 
   const totals = useMemo(() => {
     let spent = 0;
@@ -259,7 +277,7 @@ export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete 
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-semibold">{t.note || c.label}</div>
                   <div className="truncate text-xs text-slate-500">
-                    {t.note ? `${c.label} · ` : ''}
+                    {t.isConstruction ? `${t.sourceLabel} · ` : t.note ? `${c.label} · ` : ''}
                     {getMethod(t.method).label} · {formatDateTime(t.date)}
                   </div>
                 </div>
@@ -269,7 +287,7 @@ export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete 
                     {money(t.amount, currency)}
                   </div>
                   <div className="mt-1 flex justify-end gap-1">
-                    <button
+                    {!t.isConstruction && <button
                       type="button"
                       aria-label="Edit"
                       onClick={() => setEditing(t)}
@@ -284,7 +302,7 @@ export default function HistoryTab({ txs, loading, currency, onUpdate, onDelete 
                       className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-rose-400"
                     >
                       <Trash2 size={16} />
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </li>
